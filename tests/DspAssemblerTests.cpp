@@ -129,6 +129,19 @@ void TestSyntax() {
   CheckError("org 1\nnop\norg 1\nnop", "already in use");
 }
 
+// The instructions that were measured on a Wii.
+void TestCycles() {
+  const auto cycles = [](std::string_view name) { return dsp::Find(dsp::Ops(), name)->mCycles; };
+  for (const std::string_view name : {"NOP", "MULX", "MULXAC", "LRR", "SRR", "LRS", "LOOPI"}) {
+    Check(cycles(name) == 1, name);
+  }
+
+  Check(cycles("LRI") == 2, "LRI");
+  Check(cycles("JMP") == 2, "JMP");
+  Check(cycles("ILRR") == 3, "ILRR");
+  Check(cycles("CALL") + cycles("RET") == 4, "CALL and RET");
+}
+
 } // namespace
 
 int main() {
@@ -136,6 +149,7 @@ int main() {
   TestEveryWord();
   TestJumpTable();
   TestSyntax();
+  TestCycles();
   std::println("{}", sFailures ? "failed" : "passed");
   return sFailures ? 1 : 0;
 }
