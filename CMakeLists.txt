@@ -70,5 +70,6 @@ endforeach()
 
 include(CTest)
 if(BUILD_TESTING)
+  add_subdirectory(extern/dolphin-dsp)
   add_subdirectory(tests)
 endif()

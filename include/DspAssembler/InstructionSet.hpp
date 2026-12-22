@@ -5,6 +5,7 @@
 #pragma once
 
 #include <array>
+#include <bitset>
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -21,7 +22,11 @@ using u16 = std::uint16_t;
 enum ERegister : u8 {
   kR_AR0 = 0x00,
   kR_IX0 = 0x04,
+  kR_ST0 = 0x0c,
   kR_AC0H = 0x10,
+  kR_CR = 0x12,
+  kR_SR = 0x13,
+  kR_PRODL = 0x14,
   kR_AX0L = 0x18,
   kR_AX1L = 0x19,
   kR_AX0H = 0x1a,
@@ -95,5 +100,10 @@ std::optional< std::array< u16, 2 > > Encode(const SOpcode& op, std::span< const
                                              std::span< const int > parallelValues = {});
 
 SInstruction Decode(std::span< const u16 > code, std::size_t pc);
+
+// Every register that the instruction can change, by itself or through its parallel operation. The
+// combined registers appear as their parts. Not included: the flags in $SR, and the stacks that a
+// loop pops when it ends.
+std::bitset< kR_ACC0 > WrittenRegisters(const SInstruction& in);
 
 } // namespace dsp

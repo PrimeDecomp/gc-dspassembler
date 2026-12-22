@@ -79,6 +79,9 @@ private:
     for (const STable& table : mFlow.mTables) {
       mLabels[table.mStart] = std::format("table_{:04x}", table.mStart);
     }
+    for (const auto& [from, target] : mFlow.mReturnReferences) {
+      AddLabel(static_cast< int >(target), false);
+    }
     for (const auto& [address, in] : mLines) {
       if (in.mOp) {
         for (std::size_t i = 0; i < in.mOp->mOperands.size(); ++i) {
@@ -142,10 +145,11 @@ private:
       text += separator + operand;
     };
 
-    const auto reference = mFlow.mTableReferences.find(address);
+    const bool isReference =
+        mFlow.mTableReferences.contains(address) || mFlow.mReturnReferences.contains(address);
     for (std::size_t i = 0; i < in.mOp->mOperands.size(); ++i) {
       const SOperand& operand = in.mOp->mOperands[i];
-      const bool isTable = reference != mFlow.mTableReferences.end() && !operand.mField;
+      const bool isTable = isReference && !operand.mField;
       append(i ? ", " : " ",
              isTable ? "#" + AddressText(in.Value(i)) : OperandText(operand, in.Value(i)));
     }

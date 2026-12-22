@@ -220,7 +220,7 @@ std::vector< SOpcode > BuildOps() {
       Make("MADD", "1111 001s xxxx xxxx", {axl('s'), axh('s')}),
       Make("LSR16", "1111 010r xxxx xxxx", {acc('r')}),
       Make("MSUB", "1111 011s xxxx xxxx", {axl('s'), axh('s')}),
-      Make("ADDPAXZ", "1111 10ds xxxx xxxx", {acc('d'), ax('s')}),
+      Make("ADDPAXZ", "1111 10sd xxxx xxxx", {acc('d'), ax('s')}),
       Make("CLRL", "1111 110r xxxx xxxx", {acl('r')}),
       Make("MOVPZ", "1111 111d xxxx xxxx", {acc('d')}),
   };
@@ -471,6 +471,96 @@ SInstruction Decode(std::span< const u16 > code, std::size_t pc) {
     in.mParallel = Find(ParallelOps(), bits);
   }
   return in;
+}
+
+std::bitset< kR_ACC0 > WrittenRegisters(const SInstruction& in) {
+  std::bitset< kR_ACC0 > written;
+  if (!in.mOp) {
+    return written;
+  }
+
+  const auto write = [&](int reg) {
+    if (reg == kR_AX0 || reg == kR_AX0 + 1) {
+      written.set(static_cast< std::size_t >(kR_AX0L + reg - kR_AX0));
+      written.set(static_cast< std::size_t >(kR_AX0H + reg - kR_AX0));
+    } else if (reg >= kR_ACC0 || reg == kR_AC0M || reg == kR_AC1M) {
+      // Writing the middle part can sign extend it to the whole accumulator.
+      const int accumulator = reg & 1;
+      written.set(static_cast< std::size_t >(kR_AC0H + accumulator));
+      written.set(static_cast< std::size_t >(kR_AC0L + accumulator));
+      written.set(static_cast< std::size_t >(kR_AC0M + accumulator));
+    } else {
+      written.set(static_cast< std::size_t >(reg));
+    }
+  };
+  const auto isStack = [](int reg) { return reg >= kR_ST0 && reg < kR_AC0H; };
+
+  const std::string_view name = in.mOp->mName;
+  const auto& operands = in.mOp->mOperands;
+  const bool isMultiply = name.starts_with("MUL");
+  const bool onlyReads = name.starts_with("CMP") || name.starts_with("TST") || name == "ANDF" ||
+                         name == "ANDCF" || name.starts_with("LOOP") || name.starts_with("BLOOP") ||
+                         name.starts_with("J") || name.starts_with("CALL");
+  for (std::size_t i = 0; i < operands.size(); ++i) {
+    const int value = in.Value(i);
+    if (operands[i].mKind == EOperandKind::Register) {
+      // Multiplications that also move the last product name its destination last.
+      if (isMultiply
+              ? i == 2
+              : i == 0 && !onlyReads && !name.starts_with("MADD") && !name.starts_with("MSUB")) {
+        write(value);
+      } else if (isStack(value)) {
+        write(value); // reading a stack pops it
+      }
+    } else if (operands[i].mKind == EOperandKind::Indirect &&
+               (name.ends_with("RD") || name.ends_with("RI") || name.ends_with("RN"))) {
+      write(value);
+    }
+  }
+  if (name == "CLRL") {
+    write(in.Value(0) - kR_AC0L + kR_ACC0); // it rounds the accumulator
+  }
+  if (name == "LSRN" || name == "ASRN") {
+    write(kR_ACC0);
+  }
+  if (isMultiply || name.starts_with("MADD") || name.starts_with("MSUB") || name == "CLRP") {
+    for (int reg = kR_PRODL; reg < kR_AX0L; ++reg) {
+      write(reg);
+    }
+  }
+  if (name.starts_with("CALL") || name.starts_with("RET") || name.starts_with("RTI") ||
+      name.starts_with("LOOP") || name.starts_with("BLOOP")) {
+    write(kR_ST0);
+  }
+  if (name.starts_with("RTI")) {
+    write(kR_ST0 + 1);
+    write(kR_SR);
+  }
+  if (name.starts_with("LOOP") || name.starts_with("BLOOP")) {
+    write(kR_ST0 + 2);
+    write(kR_ST0 + 3);
+  }
+
+  if (in.mParallel) {
+    const std::string_view parallel = in.mParallel->mName;
+    const bool isLoadAndStore = parallel.starts_with("LS") || parallel.starts_with("SL");
+    for (std::size_t i = 0; i < in.mParallel->mOperands.size(); ++i) {
+      const SOperand& operand = in.mParallel->mOperands[i];
+      const bool isSource = operand.mKind == EOperandKind::Register &&
+                            (parallel == "S" || parallel == "SN" || (parallel == "MV" && i == 1) ||
+                             (isLoadAndStore && operand.mBase == kR_AC0M));
+      if (operand.mKind != EOperandKind::Value && !isSource) {
+        write(in.ParallelValue(i));
+      }
+    }
+    if (isLoadAndStore) { // through $AR0 and $AR3
+      write(kR_AR0);
+      write(kR_AR0 + 3);
+    } else if (parallel.starts_with("LD")) {
+      write(kR_AR0 + 3);
+    }
+  }
+  return written;
 }
 
 } // namespace dsp

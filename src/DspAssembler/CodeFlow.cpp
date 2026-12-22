@@ -50,18 +50,20 @@ public:
 
   SCodeFlow Run(std::span< const std::size_t > entries) {
     Trace(0);
+    for (const std::size_t entry : entries) {
+      Trace(entry);
+    }
+    GrowTables();
+
+    // The rest is a guess, so it must not get in the way of what is certain.
     bool hasVectors = false;
     for (std::size_t i = 1; i < kVectorCount; ++i) {
       hasVectors |= TraceVector(i * 2);
     }
-    if (hasVectors && IsAligned(kDefaultEntry)) {
+    if (hasVectors && CanBeCode(kDefaultEntry)) {
       Trace(kDefaultEntry);
     }
-    for (const std::size_t entry : entries) {
-      Trace(entry);
-    }
-    while (GrowTable()) {
-    }
+    GrowTables();
     Finish();
     return std::move(mFlow);
   }
@@ -71,9 +73,15 @@ private:
   bool IsAligned(std::size_t address) const {
     return address < mWords.size() && (mFlow.mInstructions[address] || !mFlow.mCode[address]);
   }
+  bool CanBeCode(std::size_t address) const {
+    return IsAligned(address) && std::ranges::none_of(mFound, [=](const auto& entry) {
+             return address >= entry.first && address < entry.second.mNext;
+           });
+  }
+
   // A program without interrupt handlers can have anything in place of the vectors.
   bool TraceVector(std::size_t address) {
-    if (!IsAligned(address)) {
+    if (!CanBeCode(address)) {
       return false;
     }
     const SInstruction in = Decode(mWords, address);
@@ -106,7 +114,14 @@ private:
       for (std::size_t i = 0; i < in.mOp->mOperands.size(); ++i) {
         // A loop names its last instruction, which it also reaches by running into it.
         if (in.mOp->mOperands[i].mKind == EOperandKind::Target && !IsLoop(*in.mOp)) {
-          mPending.push_back(static_cast< std::size_t >(in.Value(i)));
+          const auto target = static_cast< std::size_t >(in.Value(i));
+          mPending.push_back(target);
+          if (const auto& back = registers[kR_AR0].mTable; target >= kRomStart && back &&
+                                                           in.mOp->mName.starts_with("J") &&
+                                                           back->mAddress < mWords.size()) {
+            mPending.push_back(back->mAddress);
+            mFlow.mReturnReferences[back->mSetBy] = back->mAddress;
+          }
         }
       }
       Follow(in, pc, registers);
@@ -125,22 +140,34 @@ private:
     return op.mName == "JMP" || op.mName == "JMPR" || op.mName == "RET" || op.mName == "RTI" ||
            op.mName == "HALT";
   }
-  static bool OnlyReads(const SOpcode& op) {
-    return op.mName.starts_with("CMP") || op.mName.starts_with("TST") || op.mName == "ANDF" ||
-           op.mName == "ANDCF" || op.mName.starts_with("MUL") || op.mName.starts_with("MADD") ||
-           op.mName.starts_with("MSUB") || op.mName.starts_with("J") ||
-           op.mName.starts_with("LOOP") || IsLoop(op);
-  }
   // The full accumulator and its middle part hold the same address here.
   static int Canonical(int reg) {
     return reg == kR_ACC0 || reg == kR_ACC1 ? reg - kR_ACC0 + kR_AC0M : reg;
   }
 
+  // Address registers that only step to another entry keep their table.
+  static void Forget(const SInstruction& in, std::array< SRegisterValue, kR_Count >& registers) {
+    const auto written = WrittenRegisters(in);
+    const std::string& name = in.mOp->mName;
+    const bool isLoad = name.starts_with("LR") || name == "MRR";
+    for (std::size_t reg = 0; reg < written.size(); ++reg) {
+      const bool isStep = reg < kR_IX0 && !(isLoad && in.Value(0) == static_cast< int >(reg));
+      if (written[reg] && !isStep) {
+        registers[reg] = {};
+      }
+    }
+  }
+
   void Follow(const SInstruction& in, std::size_t pc,
               std::array< SRegisterValue, kR_Count >& registers) {
+    const auto before = registers;
+    Forget(in, registers);
     const std::string& name = in.mOp->mName;
     const auto reg = [&](std::size_t i) -> SRegisterValue& {
       return registers[static_cast< std::size_t >(Canonical(in.Value(i)))];
+    };
+    const auto old = [&](std::size_t i) -> const SRegisterValue& {
+      return before[static_cast< std::size_t >(Canonical(in.Value(i)))];
     };
 
     if (name == "LRI") {
@@ -149,13 +176,13 @@ private:
       // An index is added to a table's address, or a table's address to an index.
       reg(0) = {.mTable = SRegisterValue::STableAddress{in.mWords[1], pc}, .mEntryOf = {}};
     } else if (name == "ADD") {
-      const auto left = reg(0).mTable;
-      const auto right = reg(1).mTable;
+      const auto left = old(0).mTable;
+      const auto right = old(1).mTable;
       reg(0) = {.mTable = left ? left : right, .mEntryOf = {}};
     } else if (name == "MRR") {
-      reg(0) = reg(1);
+      reg(0) = old(1);
     } else if (name.starts_with("ILRR")) {
-      const auto table = reg(1).mTable;
+      const auto table = old(1).mTable;
       reg(0) = {};
       if (table && table->mAddress < mWords.size() && !mFlow.mCode[table->mAddress]) {
         mFound.try_emplace(table->mAddress, table->mAddress);
@@ -163,15 +190,14 @@ private:
         reg(0).mEntryOf = table->mAddress;
       }
     } else if (name.starts_with("JMPR") || name.starts_with("JR") || name.starts_with("CALLR")) {
-      if (const auto table = reg(0).mEntryOf) {
+      if (const auto table = old(0).mEntryOf) {
         mFound.at(*table).mIsJumpTable = true;
       }
-    } else if (!in.mOp->mOperands.empty() && in.mOp->mOperands[0].mKind == EOperandKind::Register &&
-               !OnlyReads(*in.mOp)) {
-      reg(0) = {};
     }
-    if (in.mParallel && in.mParallel->mOperands[0].mKind == EOperandKind::Register) {
-      registers[static_cast< std::size_t >(Canonical(in.ParallelValue(0)))] = {};
+  }
+
+  void GrowTables() {
+    while (GrowTable()) {
     }
   }
 

@@ -22,12 +22,15 @@ struct SCodeFlow {
   std::vector< STable > mTables;                         // in order, without overlaps
   std::map< std::size_t, std::size_t > mTableReferences; // instruction -> the table it addresses
 
+  std::map< std::size_t, std::size_t > mReturnReferences; // instruction -> where the ROM returns
+
   bool IsInTable(std::size_t address) const;
 };
 
 // Follows the program from its reset and interrupt vectors and from `entries`, through jumps, calls
 // and the tables it jumps through. If it has interrupt vectors, the code after them is followed
-// too: that is where the CPU usually starts it.
+// too: that is where the CPU usually starts it. Routines in the ROM that are jumped to return to
+// $AR0.
 SCodeFlow TraceCodeFlow(std::span< const u16 > code, std::span< const std::size_t > entries = {});
 
 } // namespace dsp
