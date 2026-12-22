@@ -263,6 +263,11 @@ std::vector< SOpcode > BuildOps() {
     }
   }
 
+  for (SOpcode& op : ops) {
+    const bool isReturn = op.mName.starts_with("RET") || op.mName.starts_with("RTI");
+    op.mCycles = op.mName.starts_with("ILRR") ? 3 : isReturn ? 2 : op.mSize;
+  }
+
   return ops;
 }
 

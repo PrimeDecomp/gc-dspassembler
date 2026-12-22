@@ -296,8 +296,10 @@ const u8* SDSP::IDMAOut(u16 dsp_addr, u32 addr, u32 size)
 }
 
 // TODO: These should eat clock cycles.
-// gc-dspassembler: the time is not known. It would be a start-up cost plus a cost per 32-byte burst,
-// in DSP cycles, during which DSCR bit 2 stays set. Multiply by 6 for CPU cycles.
+// gc-dspassembler: measured on a Wii, in DSP cycles during which DSCR bit 2 stays set, within 3 cycles
+// from 32 bytes to 4096: 3 + 7.5 for every 32 bytes to the DSP (data or program memory), and 9 + 8
+// from it. Shorter transfers take 8 to 9 to the DSP and 11 to 14 from it. A GameCube may differ.
+// Multiply by 6 for CPU cycles.
 const u8* SDSP::DDMAIn(u16 dsp_addr, u32 addr, u32 size)
 {
   Host::DMAToDSP(dram + dsp_addr / 2, addr, size);

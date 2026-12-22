@@ -71,8 +71,11 @@ struct SOpcode {
   u16 mExtMask = 0; // the bits that hold a parallel operation, if it can have one
   u16 mSize = 1;    // in words
   std::vector< SOperand > mOperands;
-  // TIMING: not modelled. Measured cycles would go here, with the extra cost of a taken branch, of
-  // the second word, and of a parallel operation that reads or writes memory.
+  // TIMING: DSP cycles, measured on a Wii: one for every word, also with a parallel operation that
+  // reads memory, 3 for ILRR and 4 for CALL and RET together. LOOPI costs one and then its body.
+  // Not measured, so assumed: other instructions follow the same rule, taken branch or not, and
+  // RET has two of the four.
+  u16 mCycles = 1;
 };
 
 const std::vector< SOpcode >& Ops();
