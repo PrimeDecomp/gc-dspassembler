@@ -66,6 +66,8 @@ Apart from the interpreter that the tests use, no code was copied into this proj
   the emulation of the DSP. Both were used to learn how instructions behave, and DSPTool and
   Dolphin's DSP test programs to check this assembler's output. The tests include Dolphin's
   interpreter, in [its own folder](extern/dolphin-dsp).
+- IBM's *PowerPC 750CL RISC Microprocessor User's Manual* (2007) is the source of the CPU timing in
+  the comments.
 - [CLI11](https://github.com/CLIUtils/CLI11), by Henry Schreiner and its contributors, reads the
   command line.
 - [Metaforce](https://github.com/AxioDL/metaforce), by AxioDL, is where the code style and

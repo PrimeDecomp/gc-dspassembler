@@ -32,6 +32,9 @@ public:
   void Load(std::span< const std::uint16_t > program);
   // Finds the ends of loops, which the interpreter needs to run them.
   void Analyze();
+  // TIMING: runs one instruction however long it takes on hardware. A cycle count would be kept
+  // here. One DSP cycle is 6 CPU cycles (81 to 486 MHz, or 121.5 to 729 MHz on the Wii) and half a
+  // tick of the CPU's time base, which runs at a quarter of the bus clock (750CL manual, 2.3.5.1).
   void Step();
   bool IsHalted();
 

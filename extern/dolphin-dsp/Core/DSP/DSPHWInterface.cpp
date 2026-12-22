@@ -296,6 +296,8 @@ const u8* SDSP::IDMAOut(u16 dsp_addr, u32 addr, u32 size)
 }
 
 // TODO: These should eat clock cycles.
+// gc-dspassembler: the time is not known. It would be a start-up cost plus a cost per 32-byte burst,
+// in DSP cycles, during which DSCR bit 2 stays set. Multiply by 6 for CPU cycles.
 const u8* SDSP::DDMAIn(u16 dsp_addr, u32 addr, u32 size)
 {
   Host::DMAToDSP(dram + dsp_addr / 2, addr, size);
