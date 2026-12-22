@@ -363,7 +363,7 @@ private:
     if (isAccumulator(expected.mBase) && expected.mWidth == 1 && isAccumulator(reg)) {
       reg = expected.mBase + (reg & 1);
     }
-    if (expected.mKind == EOperandKind::Other ? !earlier.empty() && reg != (earlier[0] ^ 1)
+    if (expected.mKind == EOperandKind::Other ? !earlier.empty() && (reg & 1) == (earlier[0] & 1)
                                               : !expected.Encode(reg)) {
       if (expected.mKind != EOperandKind::Other || !isAccumulator(reg)) {
         mDiagnostics.Error(expression.mWhere,

@@ -48,12 +48,23 @@ The `DspAssembler` library can be used from CMake with `add_subdirectory`.
 
 ## Credits
 
-This program exists because of the people who worked out how the DSP works:
+No code was copied into this project, but it could not exist without the work of others:
 
-- Duddie and Tratax, who reverse engineered the DSP and documented its instruction set.
-- Hermes and wntrmute, who worked on the original gcdsptool assembler.
-- The [Dolphin Emulator Project](https://dolphin-emu.org), whose DSPTool, DSP documentation and
-  emulation of the DSP are the reference for the instruction set and assembly syntax used here.
+- **Duddie** and **Tratax** reverse engineered the DSP. Duddie wrote the *GameCube DSP User's Manual*,
+  the main reference for the instruction set.
+- **Lioncache**, **BhaaL**, **Tilka**, **Pokechu22**, **xperia64** and **vpelletier** extended and
+  corrected the manual, which is now
+  [kept by Dolphin](https://github.com/dolphin-emu/dolphin/tree/master/docs/DSP).
+- **Duddie**, **wntrmute** and **Hermes** are credited in the source of DSPTool's assembler, which
+  defined the assembly syntax used here.
+- **ector** is credited in Dolphin's source with finding some of the instructions.
+- The [Dolphin Emulator Project](https://dolphin-emu.org) and its contributors maintain DSPTool and
+  the emulation of the DSP. Both were used to learn how instructions behave, and DSPTool and
+  Dolphin's DSP test programs to check this assembler's output.
+- [CLI11](https://github.com/CLIUtils/CLI11), by Henry Schreiner and its contributors, reads the
+  command line.
+- [Metaforce](https://github.com/AxioDL/metaforce), by AxioDL, is where the code style and
+  `.clang-format` come from.
 
 ## License
 

@@ -113,6 +113,9 @@ void TestSyntax() {
         "hardware names");
   Check(MustAssemble("clrl $AC0.L\nclrl $AC1.L") == Words{0xfc00, 0xfd00}, "clrl");
 
+  Check(dsp::Assemble("test", "lsrnr $ACC0, $AC1.M").mDiagnostics.empty(), "the implied operand");
+  Check(!dsp::Assemble("test", "lsrnr $ACC0, $AC0.M").mDiagnostics.empty(), "a wrong one");
+
   CheckError("jmp nowhere", "NOWHERE is not defined");
   CheckError("x: equ y\ny: equ x\ncw x", "depends on itself");
   CheckError("x: nop\nx: nop", "already defined");
