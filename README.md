@@ -10,6 +10,9 @@ An assembler and disassembler for the audio DSP of the GameCube and Wii.
 
 ## Building
 
+There are [releases](https://github.com/PrimeDecomp/gc-dspassembler/releases) for Linux, macOS and
+Windows.
+
 Needs CMake 3.25 and a C++23 compiler. [CLI11](https://github.com/CLIUtils/CLI11) is downloaded if it
 is not installed.
 
