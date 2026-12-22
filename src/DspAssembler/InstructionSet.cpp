@@ -255,7 +255,8 @@ std::vector< SOpcode > BuildOps() {
   };
 
   for (const SConditionalFamily& f : families) {
-    for (const auto& [i, condition] : std::views::enumerate(kConditions)) {
+    for (std::size_t i = 0; i < kConditions.size(); ++i) {
+      const auto& condition = kConditions[i];
       const bool isLong = condition[0] == 'X' || condition[0] == 0;
       ops.push_back(Make(std::string(isLong ? f.mLongName : f.mName) + condition,
                          f.mPattern + std::format("{:04b}", i), f.mOperands));
@@ -422,13 +423,12 @@ const SOpcode* Find(const std::vector< SOpcode >& ops, std::string_view name) {
 std::string_view RegisterName(int reg) { return kRegisters.at(static_cast< std::size_t >(reg)); }
 
 std::optional< int > FindRegister(std::string_view name) {
-  for (const auto& [i, known] : std::views::enumerate(kRegisters)) {
-    if (name == known) {
-      return static_cast< int >(i);
-    }
+  const auto it = std::ranges::find(kRegisters, name);
+  if (it == kRegisters.end()) {
+    return std::nullopt;
   }
 
-  return std::nullopt;
+  return static_cast< int >(it - kRegisters.begin());
 }
 
 std::optional< std::string > HardwareName(int address) {
