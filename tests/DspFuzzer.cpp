@@ -13,6 +13,7 @@
 #include <CLI/CLI.hpp>
 
 #include <algorithm>
+#include <bit>
 #include <format>
 #include <fstream>
 #include <iterator>
@@ -387,7 +388,7 @@ void CheckGba(CDspMachine& machine, const Words& code, int rounds) {
   std::set< int > ran;
   for (int i = 0; i < rounds; ++i) {
     const auto challenge = static_cast< std::uint32_t >(sRandom());
-    machine.Write32(kParameters, __builtin_bswap32(challenge)); // little-endian, from the GBA
+    machine.Write32(kParameters, std::byteswap(challenge)); // little-endian, from the GBA
     machine.Write32(kParameters + 4, static_cast< std::uint32_t >(Random(0, 6)));
     machine.Write32(kParameters + 8, static_cast< std::uint32_t >(Random(-4, 4)));
     machine.Write32(kParameters + 12, static_cast< std::uint32_t >(Random(0x200, 0x40000)));

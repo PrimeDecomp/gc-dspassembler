@@ -362,7 +362,7 @@ int SOperand::Decode(std::array< u16, 2 > words) const {
 
 std::optional< u16 > SOperand::Encode(int value) const {
   if (mKind == EOperandKind::Other) {
-    return 0;
+    return u16{0};
   }
 
   const int limit = 1 << mWidth;
