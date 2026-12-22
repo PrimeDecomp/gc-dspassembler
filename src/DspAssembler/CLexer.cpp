@@ -60,6 +60,7 @@ std::string_view Describe(ETokenKind kind) {
   case ETokenKind::End:
     return "the end of the file";
   }
+
   return "";
 }
 
@@ -98,9 +99,11 @@ SToken CLexer::Number() {
   } else if (Peek() == '0' && (Peek(1) == 'b' || Peek(1) == 'B' || Peek(1) == '\'')) {
     base = 2;
   }
+
   if (base != 10) {
     mPos += 2;
   }
+
   const std::size_t digits = mPos;
   while (IsIdentifier(Peek())) {
     ++mPos;
@@ -115,6 +118,7 @@ SToken CLexer::Number() {
   } else if (stop != end || error != std::errc{}) {
     mDiagnostics.Error(token.mWhere, std::format("'{}' is not a valid number", token.mText));
   }
+
   return token;
 }
 
@@ -123,12 +127,14 @@ SToken CLexer::String() {
   while (mPos < mText.size() && Peek() != '"' && Peek() != '\n') {
     ++mPos;
   }
+
   SToken token = Make(ETokenKind::String, start);
   if (Peek() == '"') {
     ++mPos;
   } else {
     mDiagnostics.Error(token.mWhere, "string is not closed");
   }
+
   return token;
 }
 
@@ -144,16 +150,20 @@ SToken CLexer::Next() {
     if (IsDigit(c)) {
       return Number();
     }
+
     if (c == '"') {
       return String();
     }
+
     ++mPos;
     if (IsIdentifierStart(c)) {
       while (IsIdentifier(Peek())) {
         ++mPos;
       }
+
       return Make(ETokenKind::Identifier, start);
     }
+
     switch (c) {
     case '\n':
       return Make(ETokenKind::Newline, start);

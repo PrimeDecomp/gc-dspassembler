@@ -91,6 +91,7 @@ std::uint32_t CDspMachine::Read32(std::uint32_t address) const {
   for (std::uint32_t i = 0; i < 4; ++i) {
     value = value << 8 | mMainMemory.at(address + i);
   }
+
   return value;
 }
 

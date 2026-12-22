@@ -53,6 +53,7 @@ private:
   char Peek(std::size_t ahead = 0) const {
     return mPos + ahead < mText.size() ? mText[mPos + ahead] : '\0';
   }
+
   void SkipBlanks();
   SToken Number();
   SToken String();

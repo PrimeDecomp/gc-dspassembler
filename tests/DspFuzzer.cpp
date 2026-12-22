@@ -56,6 +56,7 @@ void CheckDecoder() {
     if (theirs->extended && (word & parallelBits) != 0) { // zero is no parallel operation
       name += std::string("'") + DSP::GetExtOpTemplate(word)->name;
     }
+
     const std::string ourName = ours.mOp ? FullName(ours) : "";
     if (ourName != name || (ours.mOp && ours.Size() != theirs->size)) {
       Report(std::format("{:04x} is '{}', Dolphin has '{}'", word, ourName, name));
@@ -74,6 +75,7 @@ void Randomize(DSP::SDSP& state) {
       entry = RandomWord();
     }
   }
+
   state.r.cr = 0;
   state.r.sr = RandomWord();
   state.r.prod.val = static_cast< std::uint64_t >(RandomWord()) << 48 |
@@ -92,6 +94,7 @@ std::array< std::uint16_t, 32 > Registers(const DSP::SDSP& state) {
   for (std::size_t i = 0; i < registers.size(); ++i) {
     registers[i] = state.ReadRegister(i);
   }
+
   return registers;
 }
 
@@ -104,17 +107,21 @@ std::set< int > PossibleNext(const dsp::SInstruction& in, std::span< const std::
   if (name == "HALT") {
     return {pc};
   }
+
   if (name.starts_with("IF") || name.starts_with("LOOP")) {
     return {following, skipped};
   }
+
   std::set< int > next;
   if (name != "JMP" && name != "JMPR" && name != "CALL" && name != "CALLR" && name != "RET" &&
       name != "RTI") {
     next.insert(following);
   }
+
   if (name.starts_with("RET") || name.starts_with("RTI")) {
     next.insert(registers[dsp::kR_ST0]);
   }
+
   for (std::size_t i = 0; i < in.mOp->mOperands.size(); ++i) {
     if (name.starts_with("BLOOP") && i == 1) {
       const auto last = static_cast< std::size_t >(in.Value(i));
@@ -126,6 +133,7 @@ std::set< int > PossibleNext(const dsp::SInstruction& in, std::span< const std::
       next.insert(registers[static_cast< std::size_t >(in.Value(i))]);
     }
   }
+
   return next;
 }
 
@@ -191,13 +199,16 @@ void CheckRandomProgram(CDspMachine& machine) {
         handler += std::format("  cw 0x{:04x}\n", word[0]);
       }
     }
+
     if (Random(0, 3) == 0) {
       handler += std::format("  bloopi #{}, end{}\n  nx\nend{}:\n  nx\n", Random(1, 4), i, i);
     }
+
     handler += i == 0 ? "  halt\n" : "  jmp next\n";
     parts.push_back(handler);
     table += std::format("  cw handler{}\n", i);
   }
+
   parts.push_back(table);
   std::string dispatch = "next:\n  clr $ACC0\n  clr $ACC1\n  set16\n  lr $AR0, @0x0100\n"
                          "  lrri $AC0.M, @$AR0\n  sr @0x0100, $AR0\n";
@@ -212,6 +223,7 @@ void CheckRandomProgram(CDspMachine& machine) {
     dispatch += "  mrr $IX3, $AC0.M\n  lri $AR3, #table\n  addarn $AR3, $IX3\n";
     break;
   }
+
   dispatch += Random(0, 1) ? "  ilrr $AC1.M, @$AR3\n  mrr $AR3, $AC1.M\n  jmpr $AR3\n"
                            : "  ilrri $AC0.M, @$AR3\n  mrr $AR1, $AC0.M\n  jmpr $AR1\n";
   parts.push_back(dispatch);
@@ -226,6 +238,7 @@ void CheckRandomProgram(CDspMachine& machine) {
     Report("does not assemble:\n" + source);
     return;
   }
+
   const Words& code = assembly.mCode;
   const dsp::SCodeFlow flow = dsp::TraceCodeFlow(code);
   if (flow.mTables.size() != 1 ||
@@ -233,6 +246,7 @@ void CheckRandomProgram(CDspMachine& machine) {
     Report(std::format("the table of {} entries is not found:\n{}", entries, source));
     return;
   }
+
   if (dsp::Assemble("again", dsp::Disassemble(code)).mCode != code) {
     Report("changes in a round trip:\n" + source);
     return;
@@ -253,14 +267,17 @@ void CheckRandomProgram(CDspMachine& machine) {
     state.dram[kCommands + i] =
         static_cast< std::uint16_t >(entries > 1 ? Random(1, entries - 1) : 0);
   }
+
   state.dram[kCommands + commands] = 0;
   for (int steps = 0; steps < 20000 && !machine.IsHalted(); ++steps) {
     if (state.pc >= code.size() || !flow.mInstructions[state.pc]) {
       Report(std::format("runs {:04x}, which is not found:\n{}", state.pc, source));
       return;
     }
+
     machine.Step();
   }
+
   if (!machine.IsHalted()) {
     Report("does not end:\n" + source);
   }
@@ -274,6 +291,7 @@ Words ReadWords(const std::string& path) {
     words[i] = static_cast< std::uint16_t >(static_cast< std::uint8_t >(bytes[i * 2]) << 8 |
                                             static_cast< std::uint8_t >(bytes[i * 2 + 1]));
   }
+
   return words;
 }
 
@@ -301,16 +319,20 @@ std::set< int > RunProgram(CDspMachine& machine, std::string_view name, const Wo
         return ran;
       }
     }
+
     if (sent < mails.size() && !(state.PeekMailbox(DSP::Mailbox::CPU) & 0x80000000)) {
       state.WriteMailboxHigh(DSP::Mailbox::CPU, static_cast< std::uint16_t >(mails[sent] >> 16));
       state.WriteMailboxLow(DSP::Mailbox::CPU, static_cast< std::uint16_t >(mails[sent]));
       ++sent;
     }
+
     if (state.pc < CDspMachine::kProgramWords) {
       ran.insert(state.pc);
     }
+
     machine.Step();
   }
+
   Report(std::format("{} does not finish: it is at {:04x}", name, state.pc));
   return ran;
 }
@@ -323,9 +345,11 @@ void CheckCoverage(std::string_view name, const Words& code, const std::set< int
       Report(std::format("{} runs {:04x}, which is not found", name, address));
     }
   }
+
   if (dsp::Assemble("again", dsp::Disassemble(code)).mCode != code) {
     Report(std::format("{} changes in a round trip", name));
   }
+
   std::println("{}: ran {} of the {} instructions found", name, ran.size(),
                std::ranges::count(flow.mInstructions, true));
 }
@@ -349,9 +373,11 @@ void CheckCard(CDspMachine& machine, const Words& code, int rounds) {
     ran.merge(RunProgram(machine, "card", code, std::array{0xff000000u, kParameters}));
     answers.insert(machine.Read32(kOutput));
   }
+
   if (rounds > 1 && answers.size() == 1) {
     std::println("note: this ROM does not have the calculation that card uses");
   }
+
   CheckCoverage("card", code, ran);
 }
 
@@ -372,6 +398,7 @@ void CheckGba(CDspMachine& machine, const Words& code, int rounds) {
           std::format("gba gives the key {:08x} for {:08x}", machine.Read32(kOutput), challenge));
     }
   }
+
   CheckCoverage("gba", code, ran);
 }
 
@@ -404,12 +431,15 @@ int main(int argc, char** argv) {
   for (int i = 0; i < rounds * 100; ++i) {
     CheckRandomProgram(machine);
   }
+
   if (!card.empty()) {
     CheckCard(machine, ReadWords(card), rounds);
   }
+
   if (!gba.empty()) {
     CheckGba(machine, ReadWords(gba), rounds);
   }
+
   std::println("{} ({} failures)", sFailures ? "failed" : "passed", sFailures);
   return sFailures ? 1 : 0;
 }

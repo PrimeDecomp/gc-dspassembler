@@ -38,9 +38,11 @@ public:
     if (mOptions.mUseLabels) {
       FindLabels();
     }
+
     for (const auto& [address, in] : mLines) {
       WriteLine(address, in);
     }
+
     return std::move(mText);
   }
 
@@ -54,6 +56,7 @@ private:
       if (mFlow.IsInTable(pc) || isCut || !IsExact(in)) {
         in = {nullptr, nullptr, {mCode[pc], 0}};
       }
+
       mLines.emplace(pc, in);
       pc += in.Size();
     }
@@ -64,14 +67,17 @@ private:
     if (!in.mOp) {
       return false;
     }
+
     std::vector< int > values;
     std::vector< int > parallelValues;
     for (std::size_t i = 0; i < in.mOp->mOperands.size(); ++i) {
       values.push_back(in.Value(i));
     }
+
     for (std::size_t i = 0; in.mParallel && i < in.mParallel->mOperands.size(); ++i) {
       parallelValues.push_back(in.ParallelValue(i));
     }
+
     return Encode(*in.mOp, values, in.mParallel, parallelValues) == in.mWords;
   }
 
@@ -79,9 +85,11 @@ private:
     for (const STable& table : mFlow.mTables) {
       mLabels[table.mStart] = std::format("table_{:04x}", table.mStart);
     }
+
     for (const auto& [from, target] : mFlow.mReturnReferences) {
       AddLabel(static_cast< int >(target), false);
     }
+
     for (const auto& [address, in] : mLines) {
       if (in.mOp) {
         for (std::size_t i = 0; i < in.mOp->mOperands.size(); ++i) {
@@ -101,6 +109,7 @@ private:
     if (!mLines.contains(address)) {
       return;
     }
+
     std::string& label = mLabels[address];
     if (label.empty() || (isFunction && label.starts_with("L_"))) {
       label = std::format("{}_{:04x}", isFunction ? "sub" : "L", address);
@@ -131,6 +140,7 @@ private:
     case EOperandKind::Value:
       return std::format("0x{:0{}x}", value, digits);
     }
+
     return {};
   }
 
@@ -139,6 +149,7 @@ private:
     if (in.mParallel) {
       name += "'" + in.mParallel->mName;
     }
+
     std::string text = Lower(std::move(name));
     const auto append = [&](const char* separator, const std::string& operand) {
       text.resize(std::max< std::size_t >(text.size(), kMnemonicWidth), ' ');
@@ -153,9 +164,11 @@ private:
       append(i ? ", " : " ",
              isTable ? "#" + AddressText(in.Value(i)) : OperandText(operand, in.Value(i)));
     }
+
     for (std::size_t i = 0; in.mParallel && i < in.mParallel->mOperands.size(); ++i) {
       append(i ? ", " : " : ", OperandText(in.mParallel->mOperands[i], in.ParallelValue(i)));
     }
+
     return text;
   }
 
@@ -167,6 +180,7 @@ private:
     if (const SInstruction in = Decode(mCode, address); !isTable && in.mOp) {
       text += " ; " + InstructionText(address, in);
     }
+
     return text;
   }
 
@@ -175,6 +189,7 @@ private:
       std::format_to(std::back_inserter(mText), "{}{}:\n", mText.empty() ? "" : "\n",
                      label->second);
     }
+
     std::string line = "  " + (in.mOp ? InstructionText(address, in) : DataText(address));
     if (mOptions.mShowHex) {
       line = std::format("{:<{}} ; {:04x}: {:04x}", line, kCommentColumn, address, in.mWords[0]);
@@ -182,6 +197,7 @@ private:
         std::format_to(std::back_inserter(line), " {:04x}", in.mWords[1]);
       }
     }
+
     mText += line + "\n";
   }
 };

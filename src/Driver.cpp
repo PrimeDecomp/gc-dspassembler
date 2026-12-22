@@ -26,6 +26,7 @@ int main(int argc, char** argv) {
       each.mSetUp(*app.add_subcommand(each.mName, each.mDescription));
     }
   }
+
   CLI11_PARSE(app, argc, argv);
   return 0;
 }

@@ -26,6 +26,7 @@ struct SRegisterValue {
     std::size_t mAddress;
     std::size_t mSetBy;
   };
+
   std::optional< STableAddress > mTable; // may hold this address plus an index
   std::optional< std::size_t > mEntryOf; // was read from the table at this address
 };
@@ -53,6 +54,7 @@ public:
     for (const std::size_t entry : entries) {
       Trace(entry);
     }
+
     GrowTables();
 
     // The rest is a guess, so it must not get in the way of what is certain.
@@ -60,9 +62,11 @@ public:
     for (std::size_t i = 1; i < kVectorCount; ++i) {
       hasVectors |= TraceVector(i * 2);
     }
+
     if (hasVectors && CanBeCode(kDefaultEntry)) {
       Trace(kDefaultEntry);
     }
+
     GrowTables();
     Finish();
     return std::move(mFlow);
@@ -73,6 +77,7 @@ private:
   bool IsAligned(std::size_t address) const {
     return address < mWords.size() && (mFlow.mInstructions[address] || !mFlow.mCode[address]);
   }
+
   bool CanBeCode(std::size_t address) const {
     return IsAligned(address) && std::ranges::none_of(mFound, [=](const auto& entry) {
              return address >= entry.first && address < entry.second.mNext;
@@ -84,10 +89,12 @@ private:
     if (!CanBeCode(address)) {
       return false;
     }
+
     const SInstruction in = Decode(mWords, address);
     if (!in.mOp || (in.mOp->mName != "JMP" && in.mOp->mName != "RTI")) {
       return false;
     }
+
     Trace(address);
     return true;
   }
@@ -108,6 +115,7 @@ private:
       if (!in.mOp || (in.Size() == 2 && mFlow.mCode[pc + 1])) {
         return;
       }
+
       mFlow.mInstructions[pc] = true;
       std::fill_n(mFlow.mCode.begin() + static_cast< std::ptrdiff_t >(pc), in.Size(), true);
 
@@ -124,13 +132,16 @@ private:
           }
         }
       }
+
       Follow(in, pc, registers);
       if (EndsPath(*in.mOp)) {
         return;
       }
+
       if (in.mOp->mName.starts_with("CALL")) {
         registers = {};
       }
+
       pc += in.Size();
     }
   }
@@ -140,6 +151,7 @@ private:
     return op.mName == "JMP" || op.mName == "JMPR" || op.mName == "RET" || op.mName == "RTI" ||
            op.mName == "HALT";
   }
+
   // The full accumulator and its middle part hold the same address here.
   static int Canonical(int reg) {
     return reg == kR_ACC0 || reg == kR_ACC1 ? reg - kR_ACC0 + kR_AC0M : reg;
@@ -166,6 +178,7 @@ private:
     const auto reg = [&](std::size_t i) -> SRegisterValue& {
       return registers[static_cast< std::size_t >(Canonical(in.Value(i)))];
     };
+
     const auto old = [&](std::size_t i) -> const SRegisterValue& {
       return before[static_cast< std::size_t >(Canonical(in.Value(i)))];
     };
@@ -207,9 +220,11 @@ private:
     const auto next = std::ranges::max_element(mFound, {}, [](const auto& entry) {
       return entry.second.mIsDone ? 0 : entry.second.mIsJumpTable ? 2 : 1;
     });
+
     if (next == mFound.end() || next->second.mIsDone) {
       return false;
     }
+
     SFoundTable& table = next->second;
     const std::size_t address = table.mNext;
     const bool isOtherTable = address != next->first && mFound.contains(address);
@@ -224,6 +239,7 @@ private:
         table.mIsDone = true;
         return true;
       }
+
       ++table.mNext;
       Trace(target);
     } else if (table.mIsJumpTable && target < kRomStart) {
@@ -231,6 +247,7 @@ private:
     } else {
       ++table.mNext;
     }
+
     return true;
   }
 
@@ -241,10 +258,12 @@ private:
       while (end < table.mNext && !mFlow.mCode[end]) {
         ++end;
       }
+
       if (end > start) {
         mFlow.mTables.push_back({start, end});
       }
     }
+
     std::erase_if(mFlow.mTableReferences, [&](const auto& reference) {
       return !std::ranges::contains(mFlow.mTables, reference.second, &STable::mStart);
     });

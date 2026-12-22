@@ -21,9 +21,11 @@ void Run(const SOptions& options) {
   for (const SDiagnostic& diagnostic : assembly.mDiagnostics) {
     std::print(stderr, "{}", Format(diagnostic));
   }
+
   if (!assembly.mOk) {
     throw CLI::RuntimeError(1);
   }
+
   WriteProgram(options.mOutput, assembly.mCode);
 }
 

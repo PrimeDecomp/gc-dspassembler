@@ -23,6 +23,7 @@ std::vector< dsp::u16 > MustAssemble(std::string_view source) {
   for (const dsp::SDiagnostic& diagnostic : assembly.mDiagnostics) {
     std::print("{}", dsp::Format(diagnostic));
   }
+
   Check(assembly.mOk, source);
   return assembly.mCode;
 }
@@ -46,6 +47,7 @@ void TestTables() {
           used |= bits;
         }
       }
+
       Check(dsp::Find(*ops, op.mName) == &op, op.mName);
       Check(dsp::Find(*ops, op.mOpcode) != nullptr, op.mName);
     }
@@ -94,6 +96,7 @@ void TestJumpTable() {
   if (!flow.mTables.empty()) {
     Check(flow.mTables[0].mStart == 8 && flow.mTables[0].mEnd == 11, "the table's bounds");
   }
+
   const std::string text = dsp::Disassemble(code);
   Check(text.contains("#table_0008"), "the table's address is a label");
   Check(text.contains("cw         sub_000c"), "the table's entries are labels");

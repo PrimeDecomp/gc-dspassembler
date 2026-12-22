@@ -53,37 +53,46 @@ SOpcode Make(std::string name, std::string_view pattern, std::vector< SOperand >
     if (c == ' ') {
       continue;
     }
+
     const u16 flag = static_cast< u16 >(1u << bit++);
     if (c == '0' || c == '1') {
       op.mMask |= flag;
     }
+
     if (c == '1') {
       op.mOpcode |= flag;
     }
+
     if (c == 'x') {
       op.mExtMask |= flag;
     }
   }
+
   for (SOperand& o : op.mOperands) {
     if (!o.mField) {
       op.mSize = 2;
       continue;
     }
+
     u16 bits = 0;
     bit = 0;
     for (const char c : pattern | std::views::reverse) {
       if (c == ' ') {
         continue;
       }
+
       if (c == o.mField) {
         bits |= static_cast< u16 >(1u << bit);
       }
+
       ++bit;
     }
+
     assert(bits != 0);
     o.mShift = static_cast< u8 >(std::countr_zero(bits));
     o.mWidth = static_cast< u8 >(std::popcount(bits));
   }
+
   return op;
 }
 
@@ -234,6 +243,7 @@ std::vector< SOpcode > BuildOps() {
     const char* mPattern;
     std::vector< SOperand > mOperands;
   };
+
   const SConditionalFamily families[] = {
       {"IF", "IF", "0000 0010 0111 ", {}},
       {"J", "JMP", "0000 0010 1001 ", {target}},
@@ -243,6 +253,7 @@ std::vector< SOpcode > BuildOps() {
       {"JR", "JMPR", "0001 0111 rrr0 ", {ar('r')}},
       {"CALLR", "CALLR", "0001 0111 rrr1 ", {ar('r')}},
   };
+
   for (const SConditionalFamily& f : families) {
     for (const auto& [i, condition] : std::views::enumerate(kConditions)) {
       const bool isLong = condition[0] == 'X' || condition[0] == 0;
@@ -250,6 +261,7 @@ std::vector< SOpcode > BuildOps() {
                          f.mPattern + std::format("{:04b}", i), f.mOperands));
     }
   }
+
   return ops;
 }
 
@@ -331,6 +343,7 @@ int SOperand::Decode(std::array< u16, 2 > words) const {
   if (!mField) {
     return words[1];
   }
+
   const int bits = (words[0] >> mShift) & ((1 << mWidth) - 1);
   switch (mKind) {
   case EOperandKind::Register:
@@ -351,32 +364,39 @@ std::optional< u16 > SOperand::Encode(int value) const {
   if (mKind == EOperandKind::Other) {
     return 0;
   }
+
   const int limit = 1 << mWidth;
   if (IsRegister()) {
     value -= mBase;
     if (value % mStep) {
       return std::nullopt;
     }
+
     value /= mStep;
   } else if (mKind == EOperandKind::Shift) {
     if (value >= limit / 2 || value < -limit / 2) {
       return std::nullopt;
     }
+
     value &= limit - 1;
   } else if (mKind == EOperandKind::Address && mField) {
     if (value >= 0xff80 && value <= 0xffff) {
       value -= 0x10000;
     }
+
     if (value >= limit / 2 || value < -limit / 2) {
       return std::nullopt;
     }
+
     value &= limit - 1;
   } else if (value < 0 && mWidth >= 8 && value >= -limit / 2) {
     value += limit;
   }
+
   if (value < 0 || value >= limit) {
     return std::nullopt;
   }
+
   return static_cast< u16 >(value << mShift);
 }
 
@@ -407,6 +427,7 @@ std::optional< int > FindRegister(std::string_view name) {
       return static_cast< int >(i);
     }
   }
+
   return std::nullopt;
 }
 
@@ -414,11 +435,13 @@ std::optional< std::string > HardwareName(int address) {
   if (address >= kCoefficients && address < kCoefficients + 16) {
     return std::format("COEF_A{}_{}", (address & 1) + 1, (address - kCoefficients) / 2);
   }
+
   for (const auto& [known, name] : kHardware) {
     if (known == address) {
       return name;
     }
   }
+
   return std::nullopt;
 }
 
@@ -428,6 +451,7 @@ std::optional< int > FindHardware(std::string_view name) {
       return address;
     }
   }
+
   return std::nullopt;
 }
 
@@ -441,19 +465,24 @@ std::optional< std::array< u16, 2 > > Encode(const SOpcode& op, std::span< const
       if (!bits) {
         return false;
       }
+
       words[operand.mField ? 0 : 1] |= *bits;
     }
+
     return true;
   };
+
   if (!merge(op, values)) {
     return std::nullopt;
   }
+
   if (parallel) {
     words[0] |= parallel->mOpcode;
     if ((parallel->mOpcode & ~op.mExtMask) || !merge(*parallel, parallelValues)) {
       return std::nullopt;
     }
   }
+
   return words;
 }
 
@@ -463,13 +492,16 @@ SInstruction Decode(std::span< const u16 > code, std::size_t pc) {
   if (!op || pc + op->mSize > code.size()) {
     return in;
   }
+
   in.mOp = op;
   if (op->mSize == 2) {
     in.mWords[1] = code[pc + 1];
   }
+
   if (const u16 bits = code[pc] & op->mExtMask) {
     in.mParallel = Find(ParallelOps(), bits);
   }
+
   return in;
 }
 
@@ -493,6 +525,7 @@ std::bitset< kR_ACC0 > WrittenRegisters(const SInstruction& in) {
       written.set(static_cast< std::size_t >(reg));
     }
   };
+
   const auto isStack = [](int reg) { return reg >= kR_ST0 && reg < kR_AC0H; };
 
   const std::string_view name = in.mOp->mName;
@@ -517,25 +550,31 @@ std::bitset< kR_ACC0 > WrittenRegisters(const SInstruction& in) {
       write(value);
     }
   }
+
   if (name == "CLRL") {
     write(in.Value(0) - kR_AC0L + kR_ACC0); // it rounds the accumulator
   }
+
   if (name == "LSRN" || name == "ASRN") {
     write(kR_ACC0);
   }
+
   if (isMultiply || name.starts_with("MADD") || name.starts_with("MSUB") || name == "CLRP") {
     for (int reg = kR_PRODL; reg < kR_AX0L; ++reg) {
       write(reg);
     }
   }
+
   if (name.starts_with("CALL") || name.starts_with("RET") || name.starts_with("RTI") ||
       name.starts_with("LOOP") || name.starts_with("BLOOP")) {
     write(kR_ST0);
   }
+
   if (name.starts_with("RTI")) {
     write(kR_ST0 + 1);
     write(kR_SR);
   }
+
   if (name.starts_with("LOOP") || name.starts_with("BLOOP")) {
     write(kR_ST0 + 2);
     write(kR_ST0 + 3);
@@ -553,6 +592,7 @@ std::bitset< kR_ACC0 > WrittenRegisters(const SInstruction& in) {
         write(in.ParallelValue(i));
       }
     }
+
     if (isLoadAndStore) { // through $AR0 and $AR3
       write(kR_AR0);
       write(kR_AR0 + 3);
@@ -560,6 +600,7 @@ std::bitset< kR_ACC0 > WrittenRegisters(const SInstruction& in) {
       write(kR_AR0 + 3);
     }
   }
+
   return written;
 }
 

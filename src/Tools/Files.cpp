@@ -37,15 +37,18 @@ std::vector< u16 > ReadProgram(const std::string& path) {
   if (!in) {
     Fail(std::format("cannot read '{}'", path));
   }
+
   if (bytes.empty() || bytes.size() % 2 != 0 || bytes.size() / 2 > kMaxWords) {
     Fail(std::format("'{}' is not a DSP program: it has {} bytes", path, bytes.size()));
   }
+
   std::vector< u16 > code(bytes.size() / 2);
   for (std::size_t i = 0; i < code.size(); ++i) {
     const auto high = static_cast< u8 >(bytes[i * 2]);
     const auto low = static_cast< u8 >(bytes[i * 2 + 1]);
     code[i] = static_cast< u16 >(high << 8 | low);
   }
+
   return code;
 }
 
@@ -56,6 +59,7 @@ void WriteProgram(const std::string& path, std::span< const u16 > code) {
     bytes += static_cast< char >(word >> 8);
     bytes += static_cast< char >(word & 0xff);
   }
+
   WriteFile(path, bytes);
 }
 

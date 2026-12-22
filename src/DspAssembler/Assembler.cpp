@@ -28,6 +28,7 @@ std::optional< std::string > ReadFile(const fs::path& path) {
   if (!in || fs::is_directory(path)) {
     return std::nullopt;
   }
+
   return std::string(std::istreambuf_iterator< char >(in), {});
 }
 
@@ -48,6 +49,7 @@ std::string_view Describe(const SOperand& operand) {
   case EOperandKind::Value:
     return "a value";
   }
+
   return "";
 }
 
@@ -75,9 +77,11 @@ public:
     if (!mDiagnostics.HasErrors()) {
       CheckSymbols();
     }
+
     if (!mDiagnostics.HasErrors()) {
       Emit();
     }
+
     mResult.mOk = !mDiagnostics.HasErrors();
     mResult.mDiagnostics = mDiagnostics.List();
     if (!mResult.mOk) {
@@ -91,6 +95,7 @@ private:
     const ast::SStatement* mStatement;
     int mAddress;
   };
+
   struct Symbol {
     std::optional< int > mValue;
     const ast::SExpression* mExpression = nullptr; // of an equ that is not evaluated yet
@@ -111,6 +116,7 @@ private:
           mDiagnostics.Error(statement.mWhere, "includes are nested too deeply");
           return;
         }
+
         bool found = false;
         for (const fs::path& base : {directory, directory / mIncludeDirectory, mIncludeDirectory}) {
           const fs::path path = base / include->mPath;
@@ -120,6 +126,7 @@ private:
             break;
           }
         }
+
         if (!found) {
           mDiagnostics.Error(statement.mWhere, std::format("cannot read '{}'", include->mPath));
         }
@@ -147,11 +154,13 @@ private:
         if (!value) {
           continue;
         }
+
         if (*value < 0 || *value > kMemoryWords) {
           mDiagnostics.Error(origin->mAddress.mWhere,
                              std::format("address {:#x} is outside memory", *value));
           continue;
         }
+
         address = *value;
       } else if (const auto* warn = std::get_if< ast::SWarnAddress >(&statement->mBody)) {
         if (const auto limit = Evaluate(warn->mLimit); limit && address > *limit) {
@@ -173,6 +182,7 @@ private:
         if (!op) {
           continue;
         }
+
         size = op->mSize;
       }
 
@@ -180,14 +190,17 @@ private:
         mDiagnostics.Error(statement->mWhere, "the data segment cannot hold code or values");
         continue;
       }
+
       if (size) {
         mPlaced.push_back({statement.get(), address});
       }
+
       address += size;
       if (code > kMemoryWords) {
         mDiagnostics.Error(statement->mWhere, "the program does not fit in memory");
         return;
       }
+
       if (inCode) {
         mSize = std::max(mSize, code);
       }
@@ -206,6 +219,7 @@ private:
     for (auto& [name, symbol] : mSymbols) {
       Evaluate(symbol, symbol.mWhere);
     }
+
     for (auto& [name, symbol] : mRepeated) {
       const auto value = Evaluate(symbol, symbol.mWhere);
       const auto first = Evaluate(mSymbols.at(name), symbol.mWhere);
@@ -227,6 +241,7 @@ private:
       } else {
         words = Encode(std::get< ast::SInstruction >(statement->mBody));
       }
+
       for (std::size_t i = 0; i < words.size(); ++i) {
         const std::size_t at = static_cast< std::size_t >(address) + i;
         if (used[at]) {
@@ -234,6 +249,7 @@ private:
                              std::format("address {:#06x} is already in use", at));
           break;
         }
+
         used[at] = true;
         mResult.mCode[at] = words[i];
       }
@@ -247,8 +263,10 @@ private:
       if (value && (*value < -0x8000 || *value > 0xffff)) {
         mDiagnostics.Error(expression.mWhere, std::format("{} does not fit in 16 bits", *value));
       }
+
       words.push_back(static_cast< u16 >(value.value_or(0)));
     }
+
     return words;
   }
 
@@ -261,6 +279,7 @@ private:
                            std::format("{} cannot have a parallel operation", op->mName));
         return {};
       }
+
       parallel = Find(ParallelOps(), instruction.mParallel->mText);
       if (!parallel) {
         mDiagnostics.Error(
@@ -268,6 +287,7 @@ private:
             std::format("unknown parallel operation {}", instruction.mParallel->mText));
         return {};
       }
+
       if (parallel->mOpcode & ~op->mExtMask) {
         mDiagnostics.Error(instruction.mParallel->mWhere,
                            std::format("{} cannot run in parallel with {}: it needs 8 bits, and {} "
@@ -288,11 +308,13 @@ private:
     if (!values || !parallelValues) {
       return {};
     }
+
     const auto words = dsp::Encode(*op, *values, parallel, *parallelValues);
     if (!words) {
       mDiagnostics.Error(instruction.mName.mWhere, "the instruction cannot be encoded");
       return {};
     }
+
     const SInstruction decoded = Decode(*words, 0);
     if (decoded.mOp != op || decoded.mParallel != parallel) {
       mDiagnostics.Error(instruction.mName.mWhere,
@@ -300,6 +322,7 @@ private:
                                      decoded.mOp->mName, decoded.mParallel->mName));
       return {};
     }
+
     return {words->begin(), words->begin() + op->mSize};
   }
 
@@ -312,6 +335,7 @@ private:
                                      op.mOperands.size() == 1 ? "" : "s", operands.size()));
       return std::nullopt;
     }
+
     std::vector< int > values;
     bool ok = true;
     for (std::size_t i = 0; i < operands.size(); ++i) {
@@ -332,9 +356,11 @@ private:
                                        *value, i + 1, op.mName));
         value.reset();
       }
+
       ok = ok && value;
       values.push_back(value.value_or(0));
     }
+
     return ok ? std::optional(values) : std::nullopt;
   }
 
@@ -344,12 +370,15 @@ private:
     if (expression.mKind == ast::SExpression::EKind::Symbol) {
       given = FindRegister(expression.mSymbol);
     }
+
     if (!given) {
       given = Evaluate(expression);
     }
+
     if (!given) {
       return std::nullopt;
     }
+
     if (*given < 0 || *given >= kR_Count) {
       mDiagnostics.Error(expression.mWhere, std::format("there is no register {}", *given));
       return std::nullopt;
@@ -359,10 +388,12 @@ private:
     const auto isAccumulator = [](int reg) {
       return (reg >= kR_AC0L && reg <= kR_AC1M) || reg == kR_ACC0 || reg == kR_ACC1;
     };
+
     int reg = *given;
     if (isAccumulator(expected.mBase) && expected.mWidth == 1 && isAccumulator(reg)) {
       reg = expected.mBase + (reg & 1);
     }
+
     if (expected.mKind == EOperandKind::Other ? !earlier.empty() && (reg & 1) == (earlier[0] & 1)
                                               : !expected.Encode(reg)) {
       if (expected.mKind != EOperandKind::Other || !isAccumulator(reg)) {
@@ -370,6 +401,7 @@ private:
                            std::format("${} cannot be used here", RegisterName(*given)));
         return std::nullopt;
       }
+
       mDiagnostics.Warning(expression.mWhere, std::format("${} is ignored: the instruction always "
                                                           "uses the other accumulator",
                                                           RegisterName(*given)));
@@ -377,6 +409,7 @@ private:
       mDiagnostics.Warning(expression.mWhere, std::format("${} means ${} here",
                                                           RegisterName(*given), RegisterName(reg)));
     }
+
     return reg;
   }
 
@@ -386,10 +419,12 @@ private:
       static constexpr std::string_view kLong[] = {"SET15", "SET16", "SET40"};
       text = kLong[text == "S15" ? 0 : text == "S16" ? 1 : 2];
     }
+
     const SOpcode* op = Find(Ops(), text);
     if (!op) {
       mDiagnostics.Error(name.mWhere, std::format("unknown instruction {}", name.mText));
     }
+
     return op;
   }
 
@@ -402,6 +437,7 @@ private:
       return std::nullopt;
     }
   }
+
   std::optional< int > Evaluate(Symbol& symbol, SLocation where) {
     try {
       return Compute(symbol, where);
@@ -416,10 +452,12 @@ private:
       if (symbol.mEvaluating) {
         throw SEvaluationError{where, "the value depends on itself"};
       }
+
       symbol.mEvaluating = true;
       symbol.mValue = Compute(*symbol.mExpression);
       symbol.mEvaluating = false;
     }
+
     return *symbol.mValue;
   }
 
@@ -428,13 +466,16 @@ private:
     if (expression.mKind == Number) {
       return expression.mValue;
     }
+
     if (expression.mKind == Symbol) {
       if (const auto it = mSymbols.find(expression.mSymbol); it != mSymbols.end()) {
         return Compute(it->second, expression.mWhere);
       }
+
       if (const auto address = FindHardware(expression.mSymbol)) {
         return *address;
       }
+
       throw SEvaluationError{expression.mWhere,
                              std::format("{} is not defined", expression.mSymbol)};
     }
@@ -460,6 +501,7 @@ private:
       if (right == 0) {
         throw SEvaluationError{expression.mWhere, "division by zero"};
       }
+
       value = expression.mKind == Divide ? left / right : left % right;
       break;
     case And:
@@ -471,9 +513,11 @@ private:
     default:
       break;
     }
+
     if (!std::in_range< int >(value)) {
       throw SEvaluationError{expression.mWhere, "the value is too large"};
     }
+
     return static_cast< int >(value);
   }
 
@@ -499,6 +543,7 @@ SAssembly AssembleFile(const fs::path& path) {
   if (auto text = ReadFile(path)) {
     return Assemble(path.string(), std::move(*text));
   }
+
   SAssembly result;
   result.mDiagnostics.push_back(
       {SDiagnostic::ESeverity::Error, {}, std::format("cannot read '{}'", path.string())});

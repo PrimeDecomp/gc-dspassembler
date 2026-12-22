@@ -32,6 +32,7 @@ bool CParser::Accept(ETokenKind kind) {
   if (mToken.mKind != kind) {
     return false;
   }
+
   Advance();
   return true;
 }
@@ -41,6 +42,7 @@ SToken CParser::Expect(ETokenKind kind) {
   if (!Accept(kind)) {
     Fail(token, std::format("expected {}, found {}", Describe(kind), Describe(token.mKind)));
   }
+
   return token;
 }
 
@@ -62,8 +64,10 @@ std::vector< ast::SStatement > CParser::Parse() {
         Advance();
       }
     }
+
     Accept(ETokenKind::Newline);
   }
+
   return statements;
 }
 
@@ -81,13 +85,16 @@ ast::SStatement CParser::ParseLine() {
     statement.mLabel = ParseName();
     Advance();
   }
+
   if (!AtLineEnd()) {
     statement.mWhere = mToken.mWhere;
     ParseBody(statement);
   }
+
   if (!AtLineEnd()) {
     Fail(mToken, std::format("unexpected {}", Describe(mToken.mKind)));
   }
+
   return statement;
 }
 
@@ -97,6 +104,7 @@ void CParser::ParseBody(ast::SStatement& statement) {
     if (!statement.mLabel) {
       Fail(mToken, "equ needs a name: 'name: equ value'");
     }
+
     statement.mBody = ast::SEquate{ParseExpression()};
   } else if (name.mText == "ORG") {
     statement.mBody = ast::SOrigin{ParseExpression()};
@@ -120,12 +128,15 @@ void CParser::ParseBody(ast::SStatement& statement) {
     if (Accept(ETokenKind::Tick)) {
       instruction.mParallel = ParseName();
     }
+
     if (!AtLineEnd() && mToken.mKind != ETokenKind::Colon) {
       instruction.mOperands = ParseOperands();
     }
+
     if (Accept(ETokenKind::Colon)) {
       instruction.mParallelOperands = ParseOperands();
     }
+
     statement.mBody = std::move(instruction);
   }
 }
@@ -147,6 +158,7 @@ ast::SOperand CParser::ParseOperand() {
   } else if (Accept(ETokenKind::At)) {
     kind = Accept(ETokenKind::Dollar) ? EOperandKind::Indirect : EOperandKind::Address;
   }
+
   return {kind, ParseExpression()};
 }
 
@@ -156,14 +168,17 @@ ast::SExpression CParser::ParseBinary(int level) {
   if (level == kUnaryLevel) {
     return ParseUnary();
   }
+
   ast::SExpression left = ParseBinary(level + 1);
   while (true) {
     const auto op = std::ranges::find_if(kBinaryOperators, [&](const SBinaryOperator& o) {
       return o.mLevel == level && o.mToken == mToken.mKind;
     });
+
     if (op == std::end(kBinaryOperators)) {
       return left;
     }
+
     const SLocation where = mToken.mWhere;
     Advance();
     ast::SExpression whole{.mKind = op->mKind, .mWhere = where, .mSymbol = {}, .mTerms = {}};
@@ -178,17 +193,20 @@ ast::SExpression CParser::ParseUnary() {
   if (Accept(ETokenKind::Hash)) {
     return ParseUnary();
   }
+
   if (Accept(ETokenKind::Minus)) {
     ast::SExpression negate{
         .mKind = Expr::Negate, .mWhere = token.mWhere, .mSymbol = {}, .mTerms = {}};
     negate.mTerms.push_back(ParseUnary());
     return negate;
   }
+
   if (Accept(ETokenKind::LeftParen)) {
     ast::SExpression inner = ParseExpression();
     Expect(ETokenKind::RightParen);
     return inner;
   }
+
   if (Accept(ETokenKind::Number)) {
     return {.mKind = Expr::Number,
             .mWhere = token.mWhere,
@@ -196,10 +214,12 @@ ast::SExpression CParser::ParseUnary() {
             .mSymbol = {},
             .mTerms = {}};
   }
+
   if (token.mKind == ETokenKind::Identifier) {
     return {
         .mKind = Expr::Symbol, .mWhere = token.mWhere, .mSymbol = ParseName().mText, .mTerms = {}};
   }
+
   Fail(token, std::format("expected a value, found {}", Describe(token.mKind)));
 }
 

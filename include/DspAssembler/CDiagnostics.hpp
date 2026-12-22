@@ -32,9 +32,11 @@ public:
     mList.push_back({SDiagnostic::ESeverity::Error, where, std::move(message)});
     ++mErrors;
   }
+
   void Warning(SLocation where, std::string message) {
     mList.push_back({SDiagnostic::ESeverity::Warning, where, std::move(message)});
   }
+
   bool HasErrors() const { return mErrors != 0; }
   const std::vector< SDiagnostic >& List() const { return mList; }
 
