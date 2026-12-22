@@ -4,6 +4,7 @@
 
 #include "Core/DSP/DSPCore.h"
 #include "Core/DSP/DSPHost.h"
+#include "Core/DSP/DSPTables.h"
 #include "Core/DSP/Interpreter/DSPInterpreter.h"
 
 #include <algorithm>
@@ -55,6 +56,7 @@ CDspMachine::CDspMachine(std::span< const std::uint16_t > rom,
 , mMainMemory(kMainMemorySize)
 , mAudioMemory(kAudioMemorySize) {
   assert(!sMachine);
+  DSP::InitInstructionTable();
   sMachine = this;
   DSP::DSPInitOptions options;
   options.core_type = DSP::DSPInitOptions::CoreType::Interpreter;

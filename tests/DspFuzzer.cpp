@@ -47,7 +47,6 @@ std::string FullName(const dsp::SInstruction& in) {
 
 // Both must see the same instruction in every word.
 void CheckDecoder() {
-  DSP::InitInstructionTable();
   for (int i = 0; i < 0x10000; ++i) {
     const auto word = static_cast< std::uint16_t >(i);
     const dsp::SInstruction ours = dsp::Decode(Words{word, 0}, 0);
