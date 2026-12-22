@@ -39,12 +39,10 @@ void CheckError(std::string_view source, std::string_view message) {
 void TestTables() {
   for (const auto* ops : {&dsp::Ops(), &dsp::ParallelOps()}) {
     for (const dsp::SOpcode& op : *ops) {
-      dsp::u16 used = op.mMask | op.mExtMask;
       for (const dsp::SOperand& operand : op.mOperands) {
         if (operand.mField) {
           const auto bits = static_cast< dsp::u16 >(((1 << operand.mWidth) - 1) << operand.mShift);
           Check((op.mMask & bits) == 0, op.mName);
-          used |= bits;
         }
       }
 

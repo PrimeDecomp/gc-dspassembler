@@ -181,7 +181,8 @@ void CheckInstructions(CDspMachine& machine, int rounds) {
 }
 
 bool IsHarmless(const dsp::SInstruction& in) {
-  const std::string_view parallel = in.mParallel ? in.mParallel->mName : "";
+  const std::string_view parallel =
+      in.mParallel ? std::string_view(in.mParallel->mName) : std::string_view();
   return in.mOp && in.mWords[0] >= 0x3000 && !parallel.starts_with("S") &&
          !parallel.starts_with("LS");
 }
